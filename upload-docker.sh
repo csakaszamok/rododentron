@@ -6,8 +6,8 @@ cat >&2 <<'MSG'
 upload-docker.sh elavult, nem buildel és nem pushol semmit.
 
 Új kiadás:
-  1. VERSION fájl emelése (pl. 0.3.2), commit, push
-  2. git tag v0.3.2 && git push origin v0.3.2
-  3. a GitHub Actions felteszi: ghcr.io/p7y-dev/rododentron:0.3.2
+  1. VERSION fájl emelése (pl. 0.4.1), commit, push
+  2. git tag v0.4.1 && git push origin v0.4.1
+  3. a GitHub Actions felteszi: ghcr.io/csakaszamok/rododentron:0.4.1
 MSG
 exit 1

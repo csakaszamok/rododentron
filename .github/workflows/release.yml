@@ -1,6 +1,6 @@
 name: release
 
-# v* tagre felteszi a ghcr.io/p7y-dev/rododentron:<verzió> image-et.
+# v* tagre felteszi a ghcr.io/<repó>:<verzió> image-et.
 # A tag (v nélkül) egyezzen a VERSION fájllal.
 # A költözés előtt a régi Docker Hub repóba kiadott verziókat változatlanul átmásolja
 # (azonos digest), az újakat buildeli.
@@ -14,7 +14,7 @@ permissions:
   packages: write
 
 env:
-  IMAGE: ghcr.io/p7y-dev/rododentron
+  IMAGE: ghcr.io/${{ github.repository }}
   LEGACY_IMAGE: docker.io/csakaszamok/rododentron
 
 jobs:
@@ -68,4 +68,4 @@ jobs:
           context: .
           push: true
           tags: ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
-          labels: org.opencontainers.image.source=https://github.com/p7y-dev/rododentron
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}

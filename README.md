@@ -162,7 +162,7 @@ export const openapi = { summary: "Listázás", mcp: { name: "list_things" } };
 import { createMcpHandler, listMcpTools } from "./mcp-core.ts";
 
 const mcp = createMcpHandler({
-  name: "p7y",
+  name: "p9m",
   forwardHeaders: ["authorization", "x-user"],   // alap: ["authorization"]
   include: (r) => r.openapi.mcp !== false && !r.path.startsWith("/internal"),
   maxResponseBytes: 50_000,
@@ -216,12 +216,12 @@ A `routes/docker/handler.ts` és a `routes/whoami/create/handler.ts` a Docker so
 
 ## Kiadás
 
-Az image a `ghcr.io/p7y-dev/rododentron:<verzió>` címen érhető el; GitHub Actions teszi fel ([.github/workflows/release.yml](.github/workflows/release.yml)):
+Az image a `ghcr.io/csakaszamok/rododentron:<verzió>` címen érhető el; GitHub Actions teszi fel ([.github/workflows/release.yml](.github/workflows/release.yml)):
 
 ```bash
-echo 0.3.2 > VERSION           # verzió emelése, commit, push
-git tag v0.3.2                 # a tag egyezzen a VERSION fájllal
-git push origin v0.3.2
+echo 0.4.1 > VERSION           # verzió emelése, commit, push
+git tag v0.4.1                 # a tag egyezzen a VERSION fájllal
+git push origin v0.4.1
 ```
 
 Már kiadott verzió nem írható felül. A korábbi `csakaszamok/rododentron` Docker Hub image-ek változatlanul elérhetők; az `upload-docker.sh` elavult.
@@ -238,7 +238,7 @@ mcp-core.ts          ← route-ok → MCP toolok (createMcpHandler, listMcpTools
 mcp.ts               ← önálló MCP szerver: /mcp + régi /sse (3001)
 ecosystem.config.cjs ← pm2 konfig (Docker-ben fut)
 examples/mcp-demo/   ← példa route-ok + MCP elfogadási teszt
-.github/workflows/release.yml ← v* tagre: ghcr.io/p7y-dev/rododentron:<verzió>
+.github/workflows/release.yml ← v* tagre: ghcr.io/csakaszamok/rododentron:<verzió>
 Dockerfile
 docker-compose.yml
 ```
