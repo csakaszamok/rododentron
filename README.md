@@ -1,4 +1,4 @@
-# rododentron (pleda)
+# rododentron
 
 A file-based HTTP API server in TypeScript. Every route is a file: the server loads it, reloads it when it changes, and builds an OpenAPI spec from it. Every route is also an MCP tool (Streamable HTTP, `/mcp`).
 
