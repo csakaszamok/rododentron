@@ -20,17 +20,17 @@ jobs:
         run: docker build -t rododentron:test .
       - name: Elindul és válaszol
         run: |
-          docker run -d --name r -p 8081:3000 rododentron:test
+          docker run -d --name rodo -p 8081:3000 rododentron:test
           for i in $(seq 1 30); do
             code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8081/ || true)
             [ "$code" != "000" ] && break
             sleep 2
           done
-          docker logs r
+          docker logs rodo
           echo "GET / -> $code"
           [ "$code" != "000" ]
           # Egy ..-os útvonal nem tölthet be modult a routes/ mappán kívülről
-          docker exec r sh -c 'mkdir -p /app/outside && echo "export default async () => new Response(\"outside\")" > /app/outside/GET.ts'
+          docker exec rodo sh -c 'mkdir -p /app/outside && echo "export default async () => new Response(\"outside\")" > /app/outside/GET.ts'
           code=$(curl -s --path-as-is -o /dev/null -w '%{http_code}' 'http://localhost:8081/../outside')
           echo "GET /../outside -> $code"
           [ "$code" = "404" ]
