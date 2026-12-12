@@ -1,6 +1,6 @@
 import { createServer, IncomingMessage, ServerResponse } from "node:http";
 import { stat, readdir } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createMcpHandler } from "./mcp-core.ts";
 
@@ -26,7 +26,10 @@ const cache = new Map<string, { mtime: number; mod: HandlerModule }>();
 const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 
 async function loadHandler(routePath: string, method: string): Promise<HandlerModule | null> {
-  const base = join(process.cwd(), "routes", routePath);
+  // Soha nem tölt be modult a routes/ mappán kívülről (..-ot tartalmazó útvonal)
+  const root = resolve(process.cwd(), "routes");
+  const base = resolve(root, routePath);
+  if (base !== root && !base.startsWith(root + sep)) return null;
 
   // Try method-based file first (GET.ts, POST.ts, etc.)
   const methodFile = join(base, `${method.toUpperCase()}.ts`);
@@ -201,6 +204,7 @@ createServer(async (req: IncomingMessage, res: ServerResponse) => {
   // Replace [name] dynamic segments: /sandboxes/foo -> /sandboxes/[name]
   // Walk the filesystem to find the matching route
   const routePath = await resolveRoutePath(path);
+  if (routePath === null) { res.writeHead(404).end("Not Found"); return; }
 
   try {
     const handler = await loadHandler(routePath, method);
@@ -218,7 +222,8 @@ createServer(async (req: IncomingMessage, res: ServerResponse) => {
       res.writeHead(500).end("Invalid handler module");
     }
   } catch (err) {
-    console.error(`Handler hiba [${path}]:`, err);
+    // Az útvonal argumentum, nem a formátum része: egy % az URL-ben ne legyen formátumjel
+    console.error("Handler hiba [%s]:", path, err);
     if (!res.headersSent) res.writeHead(500).end(String(err));
   }
 }).listen(3000, () => console.log("Listening on :3000"));
@@ -226,11 +231,12 @@ createServer(async (req: IncomingMessage, res: ServerResponse) => {
 // --- Dynamic route resolution ---
 // Matches /sandboxes/foo/start to routes/sandboxes/[name]/start
 
-async function resolveRoutePath(urlPath: string): Promise<string> {
+/** Az URL-hez illő route mappa, vagy null, ha egyik sem illik (magát az URL-t soha nem használja route-ként). */
+async function resolveRoutePath(urlPath: string): Promise<string | null> {
   const segments = urlPath.replace(/^\//, "").split("/");
   const routesDir = join(process.cwd(), "routes");
   const resolved = await matchSegments(routesDir, segments);
-  return resolved ?? urlPath.replace(/^\//, "");
+  return resolved;
 }
 
 async function matchSegments(dir: string, segments: string[]): Promise<string | null> {

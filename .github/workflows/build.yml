@@ -1,0 +1,43 @@
+name: build
+
+# Minden PR-on és main-pushon: az image megépül, elindul, a :3000 válaszol, és Trivy átnézi
+# (HIGH és CRITICAL, javítható). Nem tesz fel semmit; a kiadás a release.yml.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: docker build -t rododentron:test .
+      - name: Elindul és válaszol
+        run: |
+          docker run -d --name r -p 8081:3000 rododentron:test
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8081/ || true)
+            [ "$code" != "000" ] && break
+            sleep 2
+          done
+          docker logs r
+          echo "GET / -> $code"
+          [ "$code" != "000" ]
+          # Egy ..-os útvonal nem tölthet be modult a routes/ mappán kívülről
+          docker exec r sh -c 'mkdir -p /app/outside && echo "export default async () => new Response(\"outside\")" > /app/outside/GET.ts'
+          code=$(curl -s --path-as-is -o /dev/null -w '%{http_code}' 'http://localhost:8081/../outside')
+          echo "GET /../outside -> $code"
+          [ "$code" = "404" ]
+      - name: Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: rododentron:test
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '0'
