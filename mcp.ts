@@ -78,7 +78,7 @@ createServer(async (req: IncomingMessage, res: ServerResponse) => {
 
     res.writeHead(404).end("Not Found");
   } catch (err) {
-    console.error(`MCP hiba [${path}]:`, err);
+    console.error("MCP hiba [%s]:", path, err);
     if (!res.headersSent) res.writeHead(500).end(String(err));
   }
 }).listen(3001, () => console.log("MCP listening on :3001 (/mcp, /sse)"));

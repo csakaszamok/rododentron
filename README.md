@@ -174,7 +174,7 @@ if (url.pathname === "/mcp") return mcp(request);
 
 Opciók: `routesDir` (alap `./routes`), `name`, `version`, `forwardHeaders`, `include(route)` — `route.method`, `route.path` OpenAPI-formában (pl. `/items/{id}`), `route.openapi` —, `maxResponseBytes`. A `listMcpTools(opts)` ugyanezt a tool-listát adja vissza.
 
-**MCP Inspector** (böngészőből tesztelhető): csak `INSPECTOR=on` mellett indul, `http://localhost:6274`. Auth-tal fut; a belépő link (session tokennel) a konténer logjában van (`docker logs`).
+**MCP Inspector** (böngészőből tesztelhető): csak `INSPECTOR=on` mellett indul, `http://localhost:6274`. Auth-tal fut; a belépő link (session tokennel) a konténer logjában van (`docker logs`). 0.5.0 óta nincs az image-ben: induláskor az `npx` tölti le (internet kell hozzá, az első indulás lassabb).
 
 Kipróbálható példa route-ok és elfogadási teszt: [examples/mcp-demo/](examples/mcp-demo/).
 
@@ -219,9 +219,9 @@ A `routes/docker/handler.ts` és a `routes/whoami/create/handler.ts` a Docker so
 Az image a `ghcr.io/csakaszamok/rododentron:<verzió>` címen érhető el; GitHub Actions teszi fel ([.github/workflows/release.yml](.github/workflows/release.yml)):
 
 ```bash
-echo 0.4.1 > VERSION           # verzió emelése, commit, push
-git tag v0.4.1                 # a tag egyezzen a VERSION fájllal
-git push origin v0.4.1
+echo 0.5.1 > VERSION           # verzió emelése, commit, push
+git tag v0.5.1                 # a tag egyezzen a VERSION fájllal
+git push origin v0.5.1
 ```
 
 Már kiadott verzió nem írható felül. A korábbi `csakaszamok/rododentron` Docker Hub image-ek változatlanul elérhetők; az `upload-docker.sh` elavult.

@@ -6,12 +6,11 @@
     "mcp": "tsx mcp.ts"
   },
   "dependencies": {
-    "@modelcontextprotocol/inspector": "^0.14.0",
-    "@modelcontextprotocol/sdk": "^1.29.0",
-    "@types/dockerode": "^3.3.29",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@types/dockerode": "^4.0.2",
     "@types/node": "^22.0.0",
-    "dockerode": "^3.3.5",
-    "pm2": "^5.4.3",
-    "tsx": "^4.19.0"
+    "dockerode": "^5.0.1",
+    "pm2": "^7.1.4",
+    "tsx": "^4.23.15"
   }
 }

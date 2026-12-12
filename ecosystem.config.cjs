@@ -11,11 +11,13 @@ const apps = [
   },
 ];
 
-// MCP Inspector csak INSPECTOR=on esetén, auth-tal (a session token a konténer logjában)
+// MCP Inspector csak INSPECTOR=on esetén, auth-tal (a session token a konténer logjában).
+// Induláskor tölti le az npx: nincs az image-ben (a függőségei, pl. a TypeScript, nagyok és sebezhetők).
 if (process.env.INSPECTOR === "on") {
   apps.push({
     name: "inspector",
-    script: "node_modules/.bin/mcp-inspector",
+    script: "npx",
+    args: "-y @modelcontextprotocol/inspector",
     env: {
       HOST: "0.0.0.0",
       PORT: "6274",
