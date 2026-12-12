@@ -48,7 +48,7 @@ docker run -d \
   -p 8081:3000 \
   -p 8082:3001 \
   -v "$(pwd)/routes:/app/routes" \
-  ghcr.io/csakaszamok/rododentron:0.4.0
+  ghcr.io/csakaszamok/rododentron:0.5.0
 ```
 
 If your handlers need access to the Docker socket:
@@ -97,7 +97,7 @@ Example client config:
 |---|---|
 | `TOKEN` | Bearer token for the API and `/mcp`; no token → no auth |
 | `MCP=off` | disables `/mcp` on port 3000 |
-| `INSPECTOR=on` | starts the MCP Inspector on port 6274 (publish `-p 6274:6274 -p 6277:6277`); it runs with auth, the login link is in `docker logs` |
+| `INSPECTOR=on` | starts the MCP Inspector on port 6274 (publish `-p 6274:6274 -p 6277:6277`); it runs with auth, the login link is in `docker logs`; `npx` downloads it at start (needs internet access) |
 
 ## Authentication (optional)
 
@@ -107,7 +107,7 @@ docker run -d \
   -p 8081:3000 \
   -p 8082:3001 \
   -v "$(pwd)/routes:/app/routes" \
-  ghcr.io/csakaszamok/rododentron:0.4.0
+  ghcr.io/csakaszamok/rododentron:0.5.0
 ```
 
 Every request requires: `-H "Authorization: Bearer mysecrettoken"` or `?token=mysecrettoken`.
