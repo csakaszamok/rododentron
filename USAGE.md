@@ -97,7 +97,7 @@ Example client config:
 |---|---|
 | `TOKEN` | Bearer token for the API and `/mcp`; no token → no auth |
 | `MCP=off` | disables `/mcp` on port 3000 |
-| `INSPECTOR=on` | starts the MCP Inspector on port 6274 (publish `-p 6274:6274 -p 6277:6277`); |it runs with auth, the login link is in `docker logs`; `npx` downloads it at start (needs internet access) ||
+| `INSPECTOR=on` | starts the MCP Inspector on port 6274 (publish `-p 6274:6274 -p 6277:6277`); it runs with auth, the login link is in `docker logs`; `npx` downloads it at start (needs internet access) |
 
 ## Authentication (optional)
 
