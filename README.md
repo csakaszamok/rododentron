@@ -1,31 +1,31 @@
 # rododentron (pleda)
 
-Fájlalapú HTTP API szerver TypeScript-ben. Minden route egy fájl — a szerver automatikusan betölti, újratölti módosításkor, és OpenAPI specet generál belőle. Minden route automatikusan MCP tool is (Streamable HTTP, `/mcp`).
+A file-based HTTP API server in TypeScript. Every route is a file: the server loads it, reloads it when it changes, and builds an OpenAPI spec from it. Every route is also an MCP tool (Streamable HTTP, `/mcp`).
 
-**Végfelhasználóknak:** Lásd [USAGE.md](USAGE.md) — csak Docker és egy `routes/` mappa kell.
+**End users:** see [USAGE.md](USAGE.md). All you need is Docker and a `routes/` folder.
 
 ---
 
-## Fejlesztői gyors start
+## Developer quick start
 
 ```bash
 npm install
 npm start          # HTTP API → http://localhost:3000, MCP → http://localhost:3000/mcp
-npm run mcp        # önálló MCP szerver → http://localhost:3001/mcp (+ régi /sse)
+npm run mcp        # standalone MCP server → http://localhost:3001/mcp (+ the old /sse)
 ```
 
-Docker-rel:
+With Docker:
 
 ```bash
 docker compose up --build
 # HTTP API → http://localhost:8081
-# MCP      → http://localhost:8081/mcp és http://localhost:8082/mcp
-# MCP Inspector → http://localhost:6274 (csak INSPECTOR=on mellett)
+# MCP      → http://localhost:8081/mcp and http://localhost:8082/mcp
+# MCP Inspector → http://localhost:6274 (only with INSPECTOR=on)
 ```
 
-## Új endpoint hozzáadása
+## Adding an endpoint
 
-Hozz létre egy mappát a `routes/` alá, benne metódusonként egy fájllal (`GET.ts`, `POST.ts`, `PUT.ts`, `PATCH.ts`, `DELETE.ts`). A `[név]` mappa útvonal-paraméter:
+Make a folder under `routes/` with one file per method (`GET.ts`, `POST.ts`, `PUT.ts`, `PATCH.ts`, `DELETE.ts`). A `[name]` folder is a path parameter:
 
 ```
 routes/
@@ -37,11 +37,11 @@ routes/
       DELETE.ts      → DELETE /items/{id}
 ```
 
-**Minimális route:**
+**A minimal route:**
 
 ```ts
 export const openapi = {
-  summary: "Rövid leírás",
+  summary: "Short description",
 };
 
 export default async (req: Request): Promise<Response> => {
@@ -49,17 +49,17 @@ export default async (req: Request): Promise<Response> => {
 };
 ```
 
-**Query paraméterekkel:**
+**With query parameters:**
 
 ```ts
 export const openapi = {
-  summary: "Köszönés",
+  summary: "Greeting",
   parameters: [
     {
       name: "name",
       in: "query",
       schema: { type: "string" },
-      description: "Kinek szóljon",
+      description: "Who to greet",
       required: false,
     },
   ],
@@ -71,11 +71,11 @@ export default async (req: Request) => {
 };
 ```
 
-**JSON request body-val:**
+**With a JSON request body:**
 
 ```ts
 export const openapi = {
-  summary: "Elem létrehozása",
+  summary: "Create an item",
   requestBody: {
     required: true,
     content: {
@@ -96,149 +96,154 @@ export const openapi = {
 export default async (req: Request) => Response.json(await req.json(), { status: 201 });
 ```
 
-**Régi stílus (`handler.ts`)** — továbbra is működik; ha ugyanabban a mappában `GET.ts` is van, az élvez elsőbbséget:
+**The old style (`handler.ts`)** still works; a `GET.ts` in the same folder takes precedence:
 
 ```ts
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-export const openapi = { summary: "Rövid leírás" };
+export const openapi = { summary: "Short description" };
 
 export function handle(_req: IncomingMessage, res: ServerResponse) {
   res.writeHead(200, { "Content-Type": "text/plain" }).end("OK");
 }
 ```
 
-A szerver **hot-reload** nélkül is frissíti a route-ot: mtime-alapú cache-sel minden kérésnél ellenőrzi, változott-e a fájl, és ha igen, újratölti. Újraindítás nem kell.
+Routes update without a restart: on every request the server checks the file's modification time (cached), and loads it again when it changed.
+
+A URL path that matches no route gets 404; no module is ever loaded from outside `routes/`.
 
 ## OpenAPI / Swagger
 
-Az összes route automatikusan megjelenik:
+Every route shows up here:
 
 - **Swagger UI:** `http://localhost:3000/swagger`
 - **JSON spec:** `http://localhost:3000/swagger.json`
 
-A route `openapi` exportjából épül fel: `summary`, `description`, `parameters`, `requestBody`, `responses`, `tags` mezők használhatók (OpenAPI 3.0 konvenció szerint). Az `openapi.method` felülírja a fájlnévből adódó metódust.
+It is built from each route's `openapi` export: `summary`, `description`, `parameters`, `requestBody`, `responses` and `tags` (as in OpenAPI 3.0). `openapi.method` overrides the method the file name gives.
 
-## MCP integráció
+## MCP
 
-Minden route automatikusan MCP tool. Az `mcp-core.ts` állítja elő őket ugyanabból a `routes/` mappából és `openapi` exportból, amiből a Swagger is készül. Átvitel: **Streamable HTTP** (stateless), a `/mcp` útvonalon:
+Every route is an MCP tool. `mcp-core.ts` makes them from the same `routes/` folder and `openapi` exports the Swagger spec comes from. Transport: **Streamable HTTP** (stateless), at `/mcp`:
 
-- `http://localhost:3000/mcp` — a HTTP API-val azonos porton (kikapcsolható: `MCP=off`)
-- `http://localhost:3001/mcp` — az önálló `mcp.ts` szerveren; itt a régi SSE (`/sse` + `/message`) is elérhető visszafelé-kompatibilitásnak
+- `http://localhost:3000/mcp`: on the HTTP API's port (`MCP=off` turns it off)
+- `http://localhost:3001/mcp`: on the standalone `mcp.ts` server, which also keeps the old SSE (`/sse` + `/message`) for older clients
 
-Mindkettőre ugyanaz a `TOKEN`-ellenőrzés vonatkozik, mint az API-ra.
+Both check `TOKEN` as the API does.
 
-**Tool-név:** `openapi.mcp.name` → `openapi.operationId` → `<metódus>_<szegmensek>`, ahol `[x]` → `by_x`:
+**Tool name:** `openapi.mcp.name` → `openapi.operationId` → `<method>_<segments>`, where `[x]` → `by_x`:
 
-| Route                          | MCP tool neve                 |
+| Route                          | MCP tool name                 |
 |--------------------------------|-------------------------------|
 | `GET /items`                   | `get_items`                   |
 | `POST /items`                  | `post_items`                  |
 | `GET /items/[id]`              | `get_items_by_id`             |
 | `GET /sandboxes/[name]/logs`   | `get_sandboxes_by_name_logs`  |
 
-Ütköző vagy 64 karakternél hosszabb név rövidítést és egy rövid hash-végződést kap.
+A name that clashes with another, or is longer than 64 characters, is shortened and gets a short hash at the end.
 
-**Paraméterek** (a tool `inputSchema`-ja lapos objektum):
-- útvonal-paraméterek (`[x]`): kötelező string;
-- az `openapi.parameters` `in: "query"` elemei;
-- a JSON `requestBody` schema `properties` mezői a `required` listával (a schema többi kulcsa — `pattern`, `enum`, `default`… — változatlanul átkerül). Ha egy body-mező neve ütközik útvonal- vagy query-paraméterrel, a teljes body egy `body` objektum paraméter alá kerül;
-- nem JSON body (pl. `text/plain`) → `body` string paraméter.
+**Parameters** (the tool's `inputSchema` is a flat object):
+- path parameters (`[x]`): required strings;
+- the `in: "query"` entries of `openapi.parameters`;
+- the `properties` of the JSON `requestBody` schema, with its `required` list (the schema's other keys, such as `pattern`, `enum` or `default`, are kept as they are). When a body field's name clashes with a path or query parameter, the whole body goes under one `body` object parameter;
+- a body that is not JSON (`text/plain`, say) → a `body` string parameter.
 
-**Annotációk:** GET → `readOnlyHint`, DELETE → `destructiveHint`.
+**Annotations:** GET → `readOnlyHint`, DELETE → `destructiveHint`.
 
-**Kihagyás, egyedi név:**
+**Leaving a route out, naming a tool:**
 
 ```ts
-export const openapi = { summary: "Belső végpont", mcp: false };          // nem lesz tool (HTTP-n és Swaggerben megmarad)
-export const openapi = { summary: "Listázás", mcp: { name: "list_things" } };
+export const openapi = { summary: "Internal endpoint", mcp: false };        // not a tool (still on HTTP and in Swagger)
+export const openapi = { summary: "List things", mcp: { name: "list_things" } };
 ```
 
-**Hívás:** a tool a route-ot közvetlenül hívja (HTTP nélkül), a megfelelő metódussal, útvonallal, query-vel és JSON body-val. A bejövő MCP kérés `Authorization` fejléce továbbmegy a route-nak, így a route saját auth-ja is működik. JSON/szöveges válasz szövegként jön vissza (100 000 bájt felett levágva), egyéb tartalomnál csak a típus és a méret. HTTP ≥ 400 → `isError: true`.
+**Calls:** a tool calls its route directly (no HTTP), with the right method, path, query and JSON body. The MCP request's `Authorization` header is passed on to the route, so the route's own auth works too. A JSON or text response comes back as text (cut at 100,000 bytes); for other content only its type and size. HTTP ≥ 400 → `isError: true`.
 
-**Beépítés másik szerverbe** (pl. egy erre épülő image saját `server.ts`-ében):
+**In another server** (for example the `server.ts` of an image built on this one):
 
 ```ts
 import { createMcpHandler, listMcpTools } from "./mcp-core.ts";
 
 const mcp = createMcpHandler({
   name: "p9m",
-  forwardHeaders: ["authorization", "x-user"],   // alap: ["authorization"]
+  forwardHeaders: ["authorization", "x-user"],   // default: ["authorization"]
   include: (r) => r.openapi.mcp !== false && !r.path.startsWith("/internal"),
   maxResponseBytes: 50_000,
 });
 
-// a saját auth után; (req: Request) => Promise<Response>
+// after your own auth; (req: Request) => Promise<Response>
 if (url.pathname === "/mcp") return mcp(request);
 ```
 
-Opciók: `routesDir` (alap `./routes`), `name`, `version`, `forwardHeaders`, `include(route)` — `route.method`, `route.path` OpenAPI-formában (pl. `/items/{id}`), `route.openapi` —, `maxResponseBytes`. A `listMcpTools(opts)` ugyanezt a tool-listát adja vissza.
+Options: `routesDir` (default `./routes`), `name`, `version`, `forwardHeaders`, `include(route)` (with `route.method`, `route.path` in OpenAPI form such as `/items/{id}`, and `route.openapi`), `maxResponseBytes`. `listMcpTools(opts)` returns the same tool list.
 
-**MCP Inspector** (böngészőből tesztelhető): csak `INSPECTOR=on` mellett indul, `http://localhost:6274`. Auth-tal fut; a belépő link (session tokennel) a konténer logjában van (`docker logs`). 0.5.0 óta nincs az image-ben: induláskor az `npx` tölti le (internet kell hozzá, az első indulás lassabb).
+**MCP Inspector** (to try the tools in a browser): starts only with `INSPECTOR=on`, at `http://localhost:6274`. It runs with auth; the sign-in link (with its session token) is in the container's log (`docker logs`). Since 0.5.0 it is not in the image: `npx` downloads it at start, so it needs internet access and the first start is slower.
 
-Kipróbálható példa route-ok és elfogadási teszt: [examples/mcp-demo/](examples/mcp-demo/).
+Example routes and an acceptance test: [examples/mcp-demo/](examples/mcp-demo/).
 
-## Autentikáció
+## Authentication
 
-Ha a `TOKEN` környezeti változó be van állítva, minden kéréshez szükséges (az `/mcp`-hez is):
+When the `TOKEN` environment variable is set, every request needs it (`/mcp` too):
 
 ```bash
 # Bearer header
 curl -H "Authorization: Bearer abc123" http://localhost:3000/hello
 
-# vagy query paraméterként
+# or as a query parameter
 curl http://localhost:3000/hello?token=abc123
 ```
 
-A Swagger UI "Authorize" gombjánál is megadható. Ha `TOKEN` nincs beállítva, nincs auth.
+Swagger UI's "Authorize" button takes it too. Without `TOKEN` there is no auth.
 
-## Környezeti változók
+## Environment variables
 
-| Változó        | Hatás |
-|----------------|-------|
-| `TOKEN`        | Bearer token az API-hoz és az MCP-hez; ha nincs, nincs auth |
-| `MCP=off`      | kikapcsolja a `/mcp`-t a :3000-es porton |
-| `INSPECTOR=on` | elindítja az MCP Inspectort (auth-tal) |
-| `API_TITLE`    | a Swagger spec címe |
+| Variable       | Effect |
+|----------------|--------|
+| `TOKEN`        | Bearer token for the API and MCP; without it, no auth |
+| `MCP=off`      | turns off `/mcp` on port 3000 |
+| `INSPECTOR=on` | starts the MCP Inspector (with auth) |
+| `API_TITLE`    | the Swagger spec's title |
 
-## Docker socket hozzáférés
+## Docker socket
 
-A `routes/docker/handler.ts` és a `routes/whoami/create/handler.ts` a Docker sockethez fér hozzá (`/var/run/docker.sock`). Docker Compose-ban a socket mount automatikus; lokális futtatásnál a socket elérhetőségét manuálisan kell biztosítani.
+`routes/docker/handler.ts` and `routes/whoami/create/handler.ts` use the Docker socket (`/var/run/docker.sock`). Docker Compose mounts it; when running locally, make the socket reachable yourself.
 
-## Portok
+## Ports
 
-| Port (host) | Port (konténer) | Szolgáltatás                          |
-|-------------|-----------------|---------------------------------------|
-| 8081        | 3000            | HTTP API + MCP (`/mcp`)               |
-| 8082        | 3001            | MCP (`/mcp`, régi `/sse`)             |
-| 6274        | 6274            | MCP Inspector UI (`INSPECTOR=on`)     |
-| 6277        | 6277            | MCP Inspector proxy (`INSPECTOR=on`)  |
+| Port (host) | Port (container) | Service                               |
+|-------------|------------------|---------------------------------------|
+| 8081        | 3000             | HTTP API + MCP (`/mcp`)               |
+| 8082        | 3001             | MCP (`/mcp`, the old `/sse`)          |
+| 6274        | 6274             | MCP Inspector UI (`INSPECTOR=on`)     |
+| 6277        | 6277             | MCP Inspector proxy (`INSPECTOR=on`)  |
 
-## Kiadás
+## Releases
 
-Az image a `ghcr.io/csakaszamok/rododentron:<verzió>` címen érhető el; GitHub Actions teszi fel ([.github/workflows/release.yml](.github/workflows/release.yml)):
+The image is `ghcr.io/csakaszamok/rododentron:<version>`, published by GitHub Actions ([.github/workflows/release.yml](.github/workflows/release.yml)):
 
 ```bash
-echo 0.5.1 > VERSION           # verzió emelése, commit, push
-git tag v0.5.1                 # a tag egyezzen a VERSION fájllal
+echo 0.5.1 > VERSION           # bump the version, commit, push
+git tag v0.5.1                 # the tag must match VERSION
 git push origin v0.5.1
 ```
 
-Már kiadott verzió nem írható felül. A korábbi `csakaszamok/rododentron` Docker Hub image-ek változatlanul elérhetők; az `upload-docker.sh` elavult.
+A released version cannot be overwritten. The earlier `csakaszamok/rododentron` images on Docker Hub are still there, unchanged; `upload-docker.sh` is deprecated.
 
-## Struktúra
+Every pull request and push to `main` builds the image, starts it, and runs Trivy on it ([.github/workflows/build.yml](.github/workflows/build.yml)).
+
+## Layout
 
 ```
 routes/
-  <útvonal>/
+  <path>/
     GET.ts, POST.ts…   ← default(req) + openapi export
-    handler.ts         ← régi stílus: handle(req, res) + openapi export
-server.ts            ← HTTP API szerver + /mcp (3000)
-mcp-core.ts          ← route-ok → MCP toolok (createMcpHandler, listMcpTools)
-mcp.ts               ← önálló MCP szerver: /mcp + régi /sse (3001)
-ecosystem.config.cjs ← pm2 konfig (Docker-ben fut)
-examples/mcp-demo/   ← példa route-ok + MCP elfogadási teszt
-.github/workflows/release.yml ← v* tagre: ghcr.io/csakaszamok/rododentron:<verzió>
+    handler.ts         ← old style: handle(req, res) + openapi export
+server.ts            ← HTTP API server + /mcp (3000)
+mcp-core.ts          ← routes → MCP tools (createMcpHandler, listMcpTools)
+mcp.ts               ← standalone MCP server: /mcp + the old /sse (3001)
+ecosystem.config.cjs ← pm2 config (in Docker)
+examples/mcp-demo/   ← example routes + MCP acceptance test
+.github/workflows/release.yml ← on a v* tag: ghcr.io/csakaszamok/rododentron:<version>
+.github/workflows/build.yml   ← on every PR: build, start, Trivy
 Dockerfile
 docker-compose.yml
 ```
