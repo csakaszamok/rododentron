@@ -33,7 +33,8 @@ jobs:
           docker exec rodo sh -c 'mkdir -p /app/outside && echo "export default async () => new Response(\"outside\")" > /app/outside/GET.ts'
           code=$(curl -s --path-as-is -o /dev/null -w '%{http_code}' 'http://localhost:8081/../outside')
           echo "GET /../outside -> $code"
-          [ "$code" = "404" ]
+          # 404 tőlünk, vagy 400 már a Node HTTP-értelmezőjétől: egyik sem a /app/outside modul
+          [ "$code" = "404" ] || [ "$code" = "400" ]
       - name: Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
