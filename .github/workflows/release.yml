@@ -2,8 +2,7 @@ name: release
 
 # v* tagre felteszi a ghcr.io/<repó>:<verzió> image-et.
 # A tag (v nélkül) egyezzen a VERSION fájllal.
-# A költözés előtt a régi Docker Hub repóba kiadott verziókat változatlanul átmásolja
-# (azonos digest), az újakat buildeli.
+# amd64-re és arm64-re, mindkettő a saját gépén épül, egy tag alatt.
 
 on:
   push:
@@ -15,11 +14,12 @@ permissions:
 
 env:
   IMAGE: ghcr.io/${{ github.repository }}
-  LEGACY_IMAGE: docker.io/csakaszamok/rododentron
 
 jobs:
-  release:
+  check:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
@@ -32,8 +32,6 @@ jobs:
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-
-      - uses: docker/setup-buildx-action@v3
 
       - uses: docker/login-action@v3
         with:
@@ -50,22 +48,71 @@ jobs:
             exit 1
           fi
 
-      - name: Régi Docker Hub image átmásolása
-        id: legacy
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          if docker buildx imagetools inspect "$LEGACY_IMAGE:$VERSION" >/dev/null 2>&1; then
-            docker buildx imagetools create -t "$IMAGE:$VERSION" "$LEGACY_IMAGE:$VERSION"
-            docker buildx imagetools inspect "$IMAGE:$VERSION"
-            echo "copied=true" >> "$GITHUB_OUTPUT"
-          fi
+  # Tag nélkül, a digestjével kerül fel; a tag csak akkor készül, ha mindkettő fent van
+  build:
+    needs: check
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-latest }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build és push
-        if: steps.legacy.outputs.copied != 'true'
+        id: build
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: true
-          tags: ${{ env.IMAGE }}:${{ steps.version.outputs.version }}
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+
+      - name: A digest a következő jobnak
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: mkdir digests && touch "digests/${DIGEST#sha256:}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.arch }}
+          path: digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digest-*
+          path: digests
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Egy tag a kettőnek
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        working-directory: digests
+        run: |
+          [ "$(ls | wc -l)" = 2 ]
+          docker buildx imagetools create -t "$IMAGE:$VERSION" $(printf "$IMAGE@sha256:%s " *)
+          docker buildx imagetools inspect "$IMAGE:$VERSION" | tee /tmp/image
+          grep -q linux/amd64 /tmp/image && grep -q linux/arm64 /tmp/image
